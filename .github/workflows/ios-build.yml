@@ -1,4 +1,4 @@
-·# Build an unsigned IPA for T9Dialer on a cloud Mac — no Mac of your own needed.
+# Build an unsigned IPA for T9Dialer on a cloud Mac — no Mac of your own needed.
 #
 # What it does:
 #   1. Checks out this repo on a GitHub-hosted macOS runner.
