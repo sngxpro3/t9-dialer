@@ -69,6 +69,7 @@ struct FavoriteContact: Identifiable, Codable, Hashable, Equatable {
 ///     bug in this app, and there is no public API to skip it for a
 ///     non-default-dialer app.
 enum DialHelper {
+    @MainActor
     static func dial(number: String, name: String? = nil, history: CallHistoryStore? = nil) {
         let cleaned = number
             .trimmingCharacters(in: .whitespacesAndNewlines)
