@@ -17,6 +17,7 @@
 		18308C3F2F4BE854826DB477 /* ContactsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 564DEDD6C38F65B7BE40B438 /* ContactsView.swift */; };
 		CC7BF04B0283ADFB84087558 /* RecentsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2C7470290A0D7B9CC218567 /* RecentsView.swift */; };
 		503F4110D8C4F1EAF9163AE9 /* FavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9D211798711EF9068233212 /* FavoritesView.swift */; };
+		4D38368AECD426EE9396FCB0 /* T9IndexCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D679A9388FB52A315D4A30B /* T9IndexCache.swift */; };
 		73A672A337BA7E90234F0116 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AEB200A3DABAE7F65DFEE241 /* Assets.xcassets */; };
 		0540F84ABD3CD3913FB5AA72 /* T9EngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E82DC7160A8D0C56D8FC00 /* T9EngineTests.swift */; };
 /* End PBXBuildFile section */
@@ -36,6 +37,7 @@
 		564DEDD6C38F65B7BE40B438 /* ContactsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsView.swift; sourceTree = "<group>"; };
 		F2C7470290A0D7B9CC218567 /* RecentsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentsView.swift; sourceTree = "<group>"; };
 		A9D211798711EF9068233212 /* FavoritesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesView.swift; sourceTree = "<group>"; };
+		9D679A9388FB52A315D4A30B /* T9IndexCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T9IndexCache.swift; sourceTree = "<group>"; };
 		E6E82DC7160A8D0C56D8FC00 /* T9EngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T9EngineTests.swift; sourceTree = "<group>"; };
 		A26DD434B5B6E17BB61D6E34 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AEB200A3DABAE7F65DFEE241 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -50,7 +52,7 @@
 
 /* Begin PBXGroup section */
 		518DA81DB9B99529C0C0AEBE = {isa = PBXGroup; children = (82CF2A43A7100F086D7FCFDD, 5FE9DAAE4AFDF94C5A932CE3, 547D009064F7C3F13BEF3460); sourceTree = "<group>"; };
-		82CF2A43A7100F086D7FCFDD /* T9Dialer */ = {isa = PBXGroup; children = (4D6B7A2B4477E81DE2A9D27F, 3B94A8F4B54D418618CB4AAC, 3558684AD8E6AAD6E242EE5B, F6024B1C853793177DAAE4C6, FE3F360A2D40CE06E7C1E26F, 8AFB3850C2EB6A751B628FE0, 48F731B05FE6FD6FC885CAAC, 564DEDD6C38F65B7BE40B438, F2C7470290A0D7B9CC218567, A9D211798711EF9068233212, A26DD434B5B6E17BB61D6E34, AEB200A3DABAE7F65DFEE241); path = T9Dialer; sourceTree = "<group>"; };
+		82CF2A43A7100F086D7FCFDD /* T9Dialer */ = {isa = PBXGroup; children = (4D6B7A2B4477E81DE2A9D27F, 3B94A8F4B54D418618CB4AAC, 3558684AD8E6AAD6E242EE5B, F6024B1C853793177DAAE4C6, FE3F360A2D40CE06E7C1E26F, 8AFB3850C2EB6A751B628FE0, 48F731B05FE6FD6FC885CAAC, 564DEDD6C38F65B7BE40B438, F2C7470290A0D7B9CC218567, A9D211798711EF9068233212, 9D679A9388FB52A315D4A30B, A26DD434B5B6E17BB61D6E34, AEB200A3DABAE7F65DFEE241); path = T9Dialer; sourceTree = "<group>"; };
 		5FE9DAAE4AFDF94C5A932CE3 /* T9DialerTests */ = {isa = PBXGroup; children = (E6E82DC7160A8D0C56D8FC00); path = T9DialerTests; sourceTree = "<group>"; };
 		547D009064F7C3F13BEF3460 /* Products */ = {isa = PBXGroup; children = (84337AD8D27FCD69AF2C4FC2, B5A2BEBE86215B3F6D160426); name = Products; sourceTree = "<group>"; };
 /* End PBXGroup section */
@@ -70,7 +72,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		4821909E9BF9E73E471FEA84 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (6C931BE4407D0A91067D6942 /* T9DialerApp.swift in Sources */, B51B7D7F0DCE7E0DC48494A0 /* ContentView.swift in Sources */, D4C0131E9AA1F190BF0FF977 /* Models.swift in Sources */, DEAB5DAC9C7CE0894EC99E94 /* T9Engine.swift in Sources */, 2336108A7833CA11C263D2B8 /* ContactStore.swift in Sources */, 14E4BD906EE22AF0F0D4CD92 /* CallHistoryStore.swift in Sources */, 250697696B9ABE09CC36A7AC /* DialPadView.swift in Sources */, 18308C3F2F4BE854826DB477 /* ContactsView.swift in Sources */, CC7BF04B0283ADFB84087558 /* RecentsView.swift in Sources */, 503F4110D8C4F1EAF9163AE9 /* FavoritesView.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
+		4821909E9BF9E73E471FEA84 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (6C931BE4407D0A91067D6942 /* T9DialerApp.swift in Sources */, B51B7D7F0DCE7E0DC48494A0 /* ContentView.swift in Sources */, D4C0131E9AA1F190BF0FF977 /* Models.swift in Sources */, DEAB5DAC9C7CE0894EC99E94 /* T9Engine.swift in Sources */, 2336108A7833CA11C263D2B8 /* ContactStore.swift in Sources */, 14E4BD906EE22AF0F0D4CD92 /* CallHistoryStore.swift in Sources */, 250697696B9ABE09CC36A7AC /* DialPadView.swift in Sources */, 18308C3F2F4BE854826DB477 /* ContactsView.swift in Sources */, CC7BF04B0283ADFB84087558 /* RecentsView.swift in Sources */, 503F4110D8C4F1EAF9163AE9 /* FavoritesView.swift in Sources */, 4D38368AECD426EE9396FCB0 /* T9IndexCache.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
 		BDA9E329ACCE0E746140CA84 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (0540F84ABD3CD3913FB5AA72 /* T9EngineTests.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
@@ -130,14 +132,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "T9Dialer/Info.plist";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.5;
+				MARKETING_VERSION = 1.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.noah.t9dialer;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
@@ -148,13 +150,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "T9Dialer/Info.plist";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.5;
+				MARKETING_VERSION = 1.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.noah.t9dialer;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMBED_LIBRARIES_WITH_INSTALL = YES;
@@ -165,10 +167,10 @@
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.1.5;
+				MARKETING_VERSION = 1.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.noah.t9dialer.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -179,10 +181,10 @@
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.1.5;
+				MARKETING_VERSION = 1.1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.noah.t9dialer.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;

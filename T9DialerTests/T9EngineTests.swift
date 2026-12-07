@@ -203,11 +203,12 @@ final class T9EngineTests: XCTestCase {
     }
 
     func testAppVersionFormatting() {
+        XCTAssertEqual(AppVersion.format(shortVersion: "1.1.6", build: "6"), "v1.1.6 (6)")
         XCTAssertEqual(AppVersion.format(shortVersion: "1.1.5", build: "5"), "v1.1.5 (5)")
         XCTAssertEqual(AppVersion.format(shortVersion: "1.1.4", build: "4"), "v1.1.4 (4)")
         XCTAssertEqual(AppVersion.format(shortVersion: "1.0", build: "1"), "v1.0 (1)")
         // The runtime version string is never empty and always starts
-        // with "v" (in the app it reads the bundle: "v1.1.5 (5)").
+        // with "v" (in the app it reads the bundle: "v1.1.6 (6)").
         XCTAssertTrue(AppVersion.displayString().hasPrefix("v"))
     }
 
@@ -338,5 +339,165 @@ final class T9EngineTests: XCTestCase {
         XCTAssertEqual(spellings.fullInitials, "")
         XCTAssertTrue(spellings.partialInitials.isEmpty)
         XCTAssertEqual(T9Engine.manualEntryDigits(for: "   ").fullInitials, "")
+    }
+
+    // MARK: - Index cache & background sync (v1.1.6)
+
+    private func sampleCacheContacts() -> [AppContact] {
+        [
+            AppContact(id: "lxl", givenName: "小龙", familyName: "李", phoneNumbers: ["13800000001"]),
+            AppContact(id: "zs", givenName: "三", familyName: "张", phoneNumbers: ["13800000002"]),
+            AppContact(id: "js", givenName: "John", familyName: "Smith", phoneNumbers: ["13800000003"]),
+        ]
+    }
+
+    func testIndexCacheRoundTrip() {
+        // Encode a built index to JSON and decode it back: every digit
+        // form, initials sequence and phone digit must survive exactly,
+        // or a restored index would match differently from a fresh one.
+        let contacts = sampleCacheContacts() + [
+            AppContact(id: "hmy", givenName: "梦雨", familyName: "侯", phoneNumbers: ["13800000004"]),
+        ]
+        let index = T9Engine.index(contacts: contacts)
+        let file = T9IndexCache.CacheFile(version: T9IndexCache.fileVersion, entries: index)
+        let data = try! JSONEncoder().encode(file)
+        let decoded = try! JSONDecoder().decode(T9IndexCache.CacheFile.self, from: data)
+        XCTAssertEqual(decoded.version, T9IndexCache.fileVersion)
+        XCTAssertEqual(decoded.entries.count, index.count)
+        for (original, restored) in zip(index, decoded.entries) {
+            XCTAssertEqual(restored.contact, original.contact)
+            XCTAssertEqual(restored.nameDigits, original.nameDigits)
+            XCTAssertEqual(restored.initialsSequences, original.initialsSequences)
+            XCTAssertEqual(restored.phoneDigits, original.phoneDigits)
+        }
+    }
+
+    func testIndexCacheFileRoundTripOnDisk() {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("t9-index-cache-test-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        // Nothing there yet.
+        XCTAssertNil(T9IndexCache.load(from: url))
+        let index = T9Engine.index(contacts: sampleCacheContacts())
+        T9IndexCache.save(index, to: url)
+        let loaded = T9IndexCache.load(from: url)
+        XCTAssertEqual(loaded?.count, index.count)
+        XCTAssertEqual(loaded?.map { $0.contact.id }, index.map { $0.contact.id })
+        XCTAssertEqual(loaded?.first?.nameDigits, index.first?.nameDigits)
+        // A file with a future version is treated as missing.
+        let future = T9IndexCache.CacheFile(version: 99, entries: index)
+        try! JSONEncoder().encode(future).write(to: url, options: [.atomic])
+        XCTAssertNil(T9IndexCache.load(from: url))
+        // Corrupt data is treated as missing, not a crash.
+        try! "not json".data(using: .utf8)!.write(to: url, options: [.atomic])
+        XCTAssertNil(T9IndexCache.load(from: url))
+    }
+
+    func testIndexDiffReportsAddedRemovedChanged() {
+        let cached = T9Engine.index(contacts: [
+            AppContact(id: "lxl", givenName: "小龙", familyName: "李", phoneNumbers: ["13800000001"]),
+            AppContact(id: "zs", givenName: "三", familyName: "张", phoneNumbers: ["13800000002"]),
+            AppContact(id: "js", givenName: "John", familyName: "Smith", phoneNumbers: ["13800000003"]),
+        ])
+        let fresh = [
+            AppContact(id: "lxl", givenName: "小龙", familyName: "李", phoneNumbers: ["13800000001"]), // unchanged
+            AppContact(id: "zs", givenName: "三", familyName: "张", phoneNumbers: ["13900000002"]), // number changed
+            AppContact(id: "mgr", givenName: "建投李小龙经理", familyName: "", phoneNumbers: ["13800000004"]), // added
+        ]
+        let diff = T9IndexCache.diff(cached: cached, fresh: fresh)
+        XCTAssertEqual(diff.added.map { $0.id }, ["mgr"])
+        XCTAssertEqual(diff.removedIDs, ["js"])
+        XCTAssertEqual(diff.changed.map { $0.id }, ["zs"])
+        XCTAssertEqual(diff.unchangedIDs, ["lxl"])
+        XCTAssertTrue(diff.hasChanges)
+    }
+
+    func testIndexDiffNoChangeIsNoOp() {
+        let contacts = sampleCacheContacts()
+        let cached = T9Engine.index(contacts: contacts)
+        let diff = T9IndexCache.diff(cached: cached, fresh: contacts)
+        XCTAssertTrue(diff.added.isEmpty)
+        XCTAssertTrue(diff.removedIDs.isEmpty)
+        XCTAssertTrue(diff.changed.isEmpty)
+        XCTAssertEqual(diff.unchangedIDs, Set(contacts.map { $0.id }))
+        XCTAssertFalse(diff.hasChanges)
+    }
+
+    func testIndexDiffFirstBuild() {
+        let contacts = sampleCacheContacts()
+        let diff = T9IndexCache.diff(cached: [], fresh: contacts)
+        XCTAssertEqual(diff.added.map { $0.id }, contacts.map { $0.id })
+        XCTAssertTrue(diff.removedIDs.isEmpty)
+        XCTAssertTrue(diff.changed.isEmpty)
+        XCTAssertTrue(diff.hasChanges)
+    }
+
+    func testIndexDiffDetectsNicknameChange() {
+        let cached = T9Engine.index(contacts: [
+            AppContact(id: "lxl", givenName: "小龙", familyName: "李", phoneNumbers: ["13800000001"]),
+        ])
+        // Same name and number, only a nickname was added: the index
+        // entry must still be rebuilt (nickname is a searchable variant).
+        let fresh = [
+            AppContact(id: "lxl", givenName: "小龙", familyName: "李", phoneNumbers: ["13800000001"], nickname: "小李"),
+        ]
+        let diff = T9IndexCache.diff(cached: cached, fresh: fresh)
+        XCTAssertEqual(diff.changed.map { $0.id }, ["lxl"])
+        XCTAssertTrue(diff.added.isEmpty)
+        XCTAssertTrue(diff.unchangedIDs.isEmpty)
+    }
+
+    func testMergedIndexKeepsFreshOrderAndDropsRemoved() {
+        let old = [
+            AppContact(id: "lxl", givenName: "小龙", familyName: "李", phoneNumbers: ["13800000001"]),
+            AppContact(id: "zs", givenName: "三", familyName: "张", phoneNumbers: ["13800000002"]),
+            AppContact(id: "js", givenName: "John", familyName: "Smith", phoneNumbers: ["13800000003"]),
+        ]
+        let cached = T9Engine.index(contacts: old)
+        let fresh = [
+            AppContact(id: "mgr", givenName: "建投李小龙经理", familyName: "", phoneNumbers: ["13800000004"]),
+            AppContact(id: "zs", givenName: "三", familyName: "张", phoneNumbers: ["13900000002"]),
+            AppContact(id: "lxl", givenName: "小龙", familyName: "李", phoneNumbers: ["13800000001"]),
+        ]
+        let plan = T9IndexCache.diff(cached: cached, fresh: fresh)
+        let rebuilt = T9Engine.index(contacts: plan.added + plan.changed)
+        let merged = T9IndexCache.mergedIndex(cached: cached, fresh: fresh, rebuilt: rebuilt)
+        // Fresh order, removed contact gone, changed entry rebuilt.
+        XCTAssertEqual(merged.map { $0.contact.id }, ["mgr", "zs", "lxl"])
+        XCTAssertEqual(merged[1].phoneDigits, ["13900000002"])
+        // The unchanged entry is reused verbatim from the cache.
+        XCTAssertEqual(merged[2].nameDigits, cached[0].nameDigits)
+    }
+
+    func testMatchingWorksFromRestoredIndex() {
+        // A restored (decoded) index must match exactly like a fresh
+        // one: 469 finds 侯梦雨, 595 ranks 李小龙 before the long name,
+        // 555 finds the long name, 726 finds 张三, 76484 finds John Smith.
+        let contacts = [
+            AppContact(id: "hmy", givenName: "梦雨", familyName: "侯", phoneNumbers: ["13800000004"]),
+            AppContact(id: "lxl", givenName: "小龙", familyName: "李", phoneNumbers: ["13800000001"]),
+            AppContact(id: "mgr", givenName: "建投李小龙经理", familyName: "", phoneNumbers: ["13800000005"]),
+            AppContact(id: "zs", givenName: "三", familyName: "张", phoneNumbers: ["13800000002"]),
+            AppContact(id: "js", givenName: "John", familyName: "Smith", phoneNumbers: ["13800000003"]),
+        ]
+        let built = T9Engine.index(contacts: contacts)
+        let data = try! JSONEncoder().encode(T9IndexCache.CacheFile(version: T9IndexCache.fileVersion, entries: built))
+        let restored = try! JSONDecoder().decode(T9IndexCache.CacheFile.self, from: data).entries
+        XCTAssertEqual(T9Engine.filter(index: restored, digits: "469").map { $0.id }, ["hmy"])
+        XCTAssertEqual(T9Engine.filter(index: restored, digits: "595").map { $0.id }, ["lxl", "mgr"])
+        XCTAssertEqual(T9Engine.filter(index: restored, digits: "555").map { $0.id }, ["mgr"])
+        XCTAssertEqual(T9Engine.filter(index: restored, digits: "726").map { $0.id }, ["zs"])
+        XCTAssertEqual(T9Engine.filter(index: restored, digits: "76484").map { $0.id }, ["js"])
+    }
+
+    func testSyncDeltaHasChanges() {
+        let first = T9IndexCache.SyncDelta(isFirstBuild: true, addedContactCount: 3, addedContactNames: ["李小龙"], addedEntryCount: 3, removedCount: 0, changedCount: 0, totalEntryCount: 3)
+        XCTAssertTrue(first.hasChanges)
+        let none = T9IndexCache.SyncDelta(isFirstBuild: false, addedContactCount: 0, addedContactNames: [], addedEntryCount: 0, removedCount: 0, changedCount: 0, totalEntryCount: 3)
+        XCTAssertFalse(none.hasChanges)
+        let added = T9IndexCache.SyncDelta(isFirstBuild: false, addedContactCount: 1, addedContactNames: ["张三"], addedEntryCount: 1, removedCount: 0, changedCount: 0, totalEntryCount: 4)
+        XCTAssertTrue(added.hasChanges)
+        let removed = T9IndexCache.SyncDelta(isFirstBuild: false, addedContactCount: 0, addedContactNames: [], addedEntryCount: 0, removedCount: 1, changedCount: 0, totalEntryCount: 2)
+        XCTAssertTrue(removed.hasChanges)
     }
 }

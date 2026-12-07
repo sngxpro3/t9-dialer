@@ -353,7 +353,10 @@ enum T9Engine {
     /// when contacts load. Filtering a keystroke then only does cheap
     /// `String.contains` checks on these short strings — no
     /// CFStringTransform, no pinyin conversion on the main thread.
-    struct IndexedContact {
+    ///
+    /// Codable so the built index can be saved to disk (see
+    /// T9IndexCache) and restored on the next launch without rebuilding.
+    struct IndexedContact: Codable {
         let contact: AppContact
         /// Digit encodings of every name form (full, initials, per-word,
         /// per-syllable runs, both word orders). Only digits 2-9.

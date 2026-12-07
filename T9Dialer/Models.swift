@@ -5,7 +5,7 @@ import UIKit
 /// A lightweight, UI-friendly view of a CNContact.
 /// We deliberately do not store CNContact objects in views: they are
 /// expensive to keep around and awkward to pass between SwiftUI views.
-struct AppContact: Identifiable, Hashable, Equatable {
+struct AppContact: Identifiable, Hashable, Equatable, Codable {
     let id: String          // CNContact.identifier
     let givenName: String
     let familyName: String
@@ -123,8 +123,8 @@ enum DialHelper {
 /// matches the build actually installed. The dial pad shows it under
 /// the keypad; tapping it opens the version & diagnostics sheet.
 enum AppVersion {
-    /// e.g. "v1.1.4 (4)" from CFBundleShortVersionString "1.1.4" and
-    /// CFBundleVersion "3".
+    /// e.g. "v1.1.6 (6)" from CFBundleShortVersionString "1.1.6" and
+    /// CFBundleVersion "6".
     static func displayString(bundle: Bundle = .main) -> String {
         format(shortVersion: shortVersion(bundle: bundle),
                build: buildNumber(bundle: bundle))

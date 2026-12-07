@@ -272,8 +272,33 @@ private struct DiagnosticsView: View {
                     Text("已加载联系人：\(contactStore.contacts.count) 个")
                     Text("T9 索引条目：\(contactStore.searchIndex.count) 条")
                     Text("索引完整：\(contactStore.searchIndex.count == contactStore.contacts.count ? "是" : "否（正在建立中）")")
+                    Text("索引来源：\(contactStore.indexRestoredFromCache ? "本地缓存（打开即用）" : "本次新建")")
                     if let error = contactStore.loadError {
                         Text("加载提示：\(error)")
+                    }
+                    // What this launch's background sync did: the cache
+                    // is restored instantly on open, then the address
+                    // book is re-read in the background and only
+                    // added/changed entries are rebuilt.
+                    if let delta = contactStore.lastSyncDelta {
+                        if delta.isFirstBuild {
+                            Text("本次同步：首次建立索引，共 \(delta.totalEntryCount) 条")
+                            Text("本次新增索引条目：\(delta.addedEntryCount) 条")
+                        } else if delta.hasChanges {
+                            Text("本次新增联系人：\(delta.addedContactCount) 个\(addedNamesSuffix(for: delta))")
+                            Text("本次新增索引条目：\(delta.addedEntryCount) 条")
+                            if delta.removedCount > 0 {
+                                Text("本次移除联系人：\(delta.removedCount) 个")
+                            }
+                            if delta.changedCount > 0 {
+                                Text("本次更新联系人：\(delta.changedCount) 个")
+                            }
+                        } else {
+                            Text("本次无新增联系人")
+                            Text("本次新增索引条目：0")
+                        }
+                    } else {
+                        Text("本次同步：进行中…")
                     }
                 }
                 Section("自测：T9 首字母") {
@@ -321,6 +346,7 @@ private struct DiagnosticsView: View {
                 Section("免责声明") {
                     Text("本 App 仅为公众号“少年歌行pro”自用测试版本；是否使用由您自行决定，因使用本 App 产生的任何后果，作者不承担任何责任。")
                     Text("本 App 遵循 MIT License 开源协议：任何人可以自由使用、修改和再分发，允许进行二次开发。")
+                    Link("GitHub 仓库：github.com/sngxpro3/t9-dialer", destination: URL(string: "https://github.com/sngxpro3/t9-dialer")!)
                 }
                 Section {
                     Text("如果拨 595 找不到李小龙或建投李小龙经理，请把这一页截屏发给我，并告诉我上面显示的版本号。")
@@ -334,6 +360,17 @@ private struct DiagnosticsView: View {
                 }
             }
         }
+    }
+
+    /// "（张三、李四 等 8 人）" suffix for the added-contacts delta
+    /// row: the first few names, plus the exact count when more were
+    /// added than are listed.
+    private func addedNamesSuffix(for delta: T9IndexCache.SyncDelta) -> String {
+        guard !delta.addedContactNames.isEmpty else { return "" }
+        let names = delta.addedContactNames.joined(separator: "、")
+        let more = delta.addedContactCount > delta.addedContactNames.count
+            ? " 等 \(delta.addedContactCount) 人" : ""
+        return "（\(names)\(more)）"
     }
 
     @ViewBuilder
