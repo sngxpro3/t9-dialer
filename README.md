@@ -46,6 +46,14 @@
 3. **没有语音信箱。** 语音信箱是运营商 / 系统能力，第三方 App 做不了。
 4. **不能替换原生电话界面。** 来电界面、锁屏通话界面仍然是系统的；
    本 App 只是一个可以发起呼叫的拨号器。
+5. **不能强制指定用哪张卡拨出（双卡）。** iOS 没有公开 API 让第三方 App
+   为 `tel:` 呼叫选卡，实际线路由系统决定：用“设置 → 蜂窝网络 →
+   默认语音号码”，或该联系人在系统通讯录里的首选线路。本 App 能做的
+   是：检测出两条线路、让你把它们对应到主号 / 副卡、记下全局默认和
+   每个联系人的偏好，并在最近通话里标出你选的是哪张卡（只是你的
+   意向，不是实际用的卡）；给某个联系人选了主号 / 副卡后，首次拨打
+   时会提示你打开系统名片、把首选线路设一次，设好之后系统就会优先
+   用那张卡。App 里任何地方都不会声称自己能强制选卡。
 
 ## 工程结构
 
@@ -62,11 +70,27 @@ T9Dialer/
   RecentsView.swift          最近通话（仅本 App 拨出）
   FavoritesView.swift        收藏一键拨号
   Models.swift               AppContact / CallRecord / FavoriteContact / DialHelper
+  DualSIM.swift              双卡线路检测、主号 / 副卡映射与选卡偏好
+  CallFormatting.swift       通话类型、颜色、北京时间格式、号码归一化
+  AvatarStore.swift          联系人头像（相册）本地保存
+  ContactSheets.swift        系统新建联系人 / 加到现有联系人 / 系统名片
+  T9IndexCache.swift         T9 索引本地缓存与后台增量同步
   Info.plist                 含 NSContactsUsageDescription（通讯录权限说明）
   Assets.xcassets/           AppIcon 占位 + AccentColor
 T9DialerTests/
   T9EngineTests.swift        T9 拼音 / 首字母 / 号码匹配测试
 ```
+
+### ⚠️ 仓库里的文件不要删
+
+- **不要删 `T9DialerTests` 文件夹。** 测试不影响 App 编译，但工程文件
+  `project.pbxproj` 里引用了它，删掉它构建就会失败（之前就因此失败过
+  两次）。留着它，App 一样能编出来。
+- **不要删 `T9Dialer.xcodeproj`、`T9Dialer` 文件夹。** 它们必须在仓库根目录，
+  工作流就是从那里找工程编译的；删掉之后构建会报
+  `xcodebuild: error: 'T9Dialer.xcodeproj' does not exist`。
+- 正确做法：每次都**完整上传整个 `T9Dialer.zip` 的内容**到仓库根目录，
+  覆盖同名文件，不要只挑几个文件传，也不要在网页上删文件夹。
 
 - Bundle ID（占位）：`com.noah.t9dialer` —— **必须改成你自己的**，见下文。
 - Deployment Target：iOS 17.0；Swift 5；SwiftUI；只支持 iPhone（`TARGETED_DEVICE_FAMILY = 1`）。
@@ -157,6 +181,8 @@ Mac 帮你编，编出来的是**未签名的 IPA**，你再用自己的证书�
 - 中文名转拼音：全拼（`zhangsan`）和首字母（`zs`）
 - 全拼 / 首字母 / 英文名匹配与不匹配
 - 号码子串匹配（后四位也能找到）
+- 双卡选卡：线路映射、全局默认与每个联系人的偏好、一次性提示、
+  最近通话里选卡的保存与旧版本记录的兼容
 
 ## 许可证 / 备注
 
