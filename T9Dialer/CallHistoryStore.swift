@@ -21,12 +21,17 @@ final class CallHistoryStore: ObservableObject {
 
     // MARK: - Recents
 
-    func addRecord(number: String, name: String?) {
-        let record = CallRecord(number: number, name: name)
+    func addRecord(number: String, name: String?, type: CallType = .thisAppOutgoing) {
+        let record = CallRecord(number: number, name: name, type: type)
         records.insert(record, at: 0)
         if records.count > Self.maxRecords {
             records = Array(records.prefix(Self.maxRecords))
         }
+        saveRecords()
+    }
+
+    func deleteRecord(_ record: CallRecord) {
+        records.removeAll { $0.id == record.id }
         saveRecords()
     }
 

@@ -65,7 +65,8 @@ struct DialPadView: View {
                         Button {
                             digits = contact.primaryNumber ?? digits
                         } label: {
-                            HStack {
+                            HStack(spacing: 12) {
+                                ContactAvatarView(contact: contact, size: 40)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(contact.displayName)
                                         .foregroundColor(.primary)

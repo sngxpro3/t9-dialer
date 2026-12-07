@@ -134,17 +134,28 @@ final class ContactStore: ObservableObject {
 
     /// Best-effort name lookup for a dialled number (for Recents display).
     func name(for number: String) -> String? {
-        let wanted = number.filter { $0.isNumber }
-        guard !wanted.isEmpty else { return nil }
-        for contact in contacts {
-            for phone in contact.phoneNumbers where phone.filter({ $0.isNumber }).hasSuffix(wanted.suffix(7)) {
-                return contact.displayName
-            }
-        }
-        return nil
+        contact(forNumber: number)?.displayName
+    }
+
+    /// The contact for a dialled number, if the number is in the
+    /// address book. Used by Recents to decide the tap behaviour:
+    /// known number -> contact detail, unknown -> add to contacts.
+    func contact(forNumber number: String) -> AppContact? {
+        findAppContact(in: contacts, forNumber: number)
     }
 
     func contact(for identifier: String) -> AppContact? {
         contacts.first { $0.id == identifier }
+    }
+}
+
+/// Find the contact whose number matches `number` (same number in a
+/// different format still matches: +86 prefix, spaces and dashes are
+/// ignored). A free function — not a member of the @MainActor
+/// ContactStore — so it is callable from unit tests without actor
+/// isolation issues.
+func findAppContact(in contacts: [AppContact], forNumber number: String) -> AppContact? {
+    contacts.first { contact in
+        contact.phoneNumbers.contains { PhoneNumberNormalizer.matches($0, number) }
     }
 }

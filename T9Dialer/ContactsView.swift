@@ -1,4 +1,6 @@
+import PhotosUI
 import SwiftUI
+import UIKit
 
 /// Contact list (from CNContactStore) with search, detail, call and favorite.
 struct ContactsView: View {
@@ -45,11 +47,14 @@ struct ContactsView: View {
                 } else {
                     List(filtered) { contact in
                         NavigationLink(destination: ContactDetailView(contact: contact)) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(contact.displayName)
-                                Text(contact.primaryNumber ?? "")
-                                    .font(.subheadline)
-                                    .foregroundColor(.secondary)
+                            HStack(spacing: 12) {
+                                ContactAvatarView(contact: contact, size: 44, editable: true)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(contact.displayName)
+                                    Text(contact.primaryNumber ?? "")
+                                        .font(.subheadline)
+                                        .foregroundColor(.secondary)
+                                }
                             }
                         }
                     }
@@ -70,7 +75,7 @@ struct ContactsView: View {
     }
 }
 
-/// One contact: all numbers, call and favorite actions.
+/// One contact: avatar, all numbers, call, message and favorite actions.
 struct ContactDetailView: View {
     let contact: AppContact
     @EnvironmentObject private var contactStore: ContactStore
@@ -79,12 +84,8 @@ struct ContactDetailView: View {
     var body: some View {
         List {
             Section {
-                HStack {
-                    Text(String(contact.displayName.prefix(1)))
-                        .font(.largeTitle)
-                        .frame(width: 64, height: 64)
-                        .background(Color(.systemGray5))
-                        .clipShape(Circle())
+                HStack(spacing: 16) {
+                    ContactAvatarView(contact: contact, size: 64, editable: true)
                     Text(contact.displayName)
                         .font(.title2)
                 }
@@ -105,6 +106,13 @@ struct ContactDetailView: View {
                         }
                         .buttonStyle(.borderless)
                         Button(action: {
+                            DialHelper.message(number: number)
+                        }) {
+                            Image(systemName: "message.fill")
+                                .foregroundColor(.blue)
+                        }
+                        .buttonStyle(.borderless)
+                        Button(action: {
                             DialHelper.dial(number: number, name: contact.displayName, history: historyStore)
                         }) {
                             Image(systemName: "phone.fill")
@@ -117,6 +125,93 @@ struct ContactDetailView: View {
         }
         .navigationTitle(contact.displayName)
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Avatar circle for a contact: the user-chosen photo when one was
+/// saved, otherwise the first character of the display name (as
+/// before).
+///
+/// Tapping the avatar (when `editable`) offers 更换头像 — pick a photo
+/// from the album with PhotosPicker (no full photo-library permission
+/// is needed for the picker) — or 移除头像 to go back to the initial.
+/// The photo is downscaled and saved locally by AvatarStore; it never
+/// leaves the device.
+///
+/// There is deliberately NO WeChat avatar option: WeChat exposes no
+/// API for a third-party app to pick a WeChat contact and use their
+/// avatar, and iOS sandboxing forbids reading another app's data.
+/// Photo album only.
+struct ContactAvatarView: View {
+    let contact: AppContact
+    var size: CGFloat = 64
+    var editable: Bool = false
+
+    @State private var image: UIImage?
+    @State private var showingOptions = false
+    @State private var showingPicker = false
+    @State private var selectedItem: PhotosPickerItem?
+
+    var body: some View {
+        Group {
+            if editable {
+                Button(action: { showingOptions = true }) {
+                    avatarContent
+                }
+                .buttonStyle(.plain)
+            } else {
+                avatarContent
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .task(id: contact.id) {
+            image = AvatarStore.loadImage(for: contact.id)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .avatarDidChange)) { note in
+            if (note.object as? String) == contact.id {
+                image = AvatarStore.loadImage(for: contact.id)
+            }
+        }
+        .confirmationDialog("头像", isPresented: $showingOptions, titleVisibility: .visible) {
+            Button("更换头像（相册）") { showingPicker = true }
+            if image != nil {
+                Button("移除头像", role: .destructive) {
+                    AvatarStore.deleteAvatar(for: contact.id)
+                    image = nil
+                }
+            }
+            Button("取消", role: .cancel) {}
+        }
+        .photosPicker(isPresented: $showingPicker, selection: $selectedItem, matching: .images)
+        .onChange(of: selectedItem) { _, newItem in
+            guard let newItem else { return }
+            Task {
+                if let data = try? await newItem.loadTransferable(type: Data.self),
+                   let picked = UIImage(data: data),
+                   let jpeg = AvatarStore.downscaledJPEGData(from: picked) {
+                    AvatarStore.saveJPEGData(jpeg, for: contact.id)
+                    image = UIImage(data: jpeg)
+                }
+                selectedItem = nil
+            }
+        }
+    }
+
+    private var avatarContent: some View {
+        Group {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Text(String(contact.displayName.prefix(1)))
+                    .font(.system(size: size * 0.45, weight: .semibold))
+                    .foregroundColor(.primary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(.systemGray5))
+            }
+        }
     }
 }
 

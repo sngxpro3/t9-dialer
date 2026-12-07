@@ -500,4 +500,107 @@ final class T9EngineTests: XCTestCase {
         let removed = T9IndexCache.SyncDelta(isFirstBuild: false, addedContactCount: 0, addedContactNames: [], addedEntryCount: 0, removedCount: 1, changedCount: 0, totalEntryCount: 2)
         XCTAssertTrue(removed.hasChanges)
     }
+
+    // MARK: - v1.1.7: call types, Beijing time, number normalisation, avatars
+
+    func testCallTypeColoursAndLabels() {
+        // Colours exactly as specified: native outgoing green,
+        // this-app outgoing sky blue, incoming default, missed red.
+        XCTAssertEqual(CallType.thisAppOutgoing.tint, .skyBlue)
+        XCTAssertEqual(CallType.nativeOutgoing.tint, .green)
+        XCTAssertEqual(CallType.incoming.tint, .primary)
+        XCTAssertEqual(CallType.missed.tint, .red)
+        XCTAssertEqual(CallType.thisAppOutgoing.label, "本机拨出")
+        XCTAssertEqual(CallType.nativeOutgoing.label, "原生拨出")
+        XCTAssertEqual(CallType.incoming.label, "来电")
+        XCTAssertEqual(CallType.missed.label, "未接")
+        XCTAssertEqual(CallType.thisAppOutgoing.iconName, "phone.arrow.up.right")
+        XCTAssertEqual(CallType.nativeOutgoing.iconName, "phone.arrow.up.right")
+        XCTAssertEqual(CallType.incoming.iconName, "phone.arrow.down.left")
+        XCTAssertEqual(CallType.missed.iconName, "phone.down.fill")
+        // The app can only create this-app outgoing records, but the
+        // other types must decode and render too.
+        XCTAssertEqual(CallType(rawValue: "missed"), .missed)
+    }
+
+    func testBeijingTimeFormat() {
+        // 2026-12-07 12:30 UTC = 2026-12-07 20:30 in Beijing.
+        XCTAssertEqual(
+            CallTimeFormatter.string(from: Date(timeIntervalSince1970: 1_796_646_600)),
+            "2026年12月7日 20:30"
+        )
+        // Day rollover: 2026-01-05 16:05 UTC = 2026-01-06 00:05 Beijing.
+        // Month/day are not zero-padded ("1月6日", not "01月06日").
+        XCTAssertEqual(
+            CallTimeFormatter.string(from: Date(timeIntervalSince1970: 1_767_629_100)),
+            "2026年1月6日 00:05"
+        )
+    }
+
+    func testPhoneNumberNormalisation() {
+        XCTAssertEqual(PhoneNumberNormalizer.normalizedDigits("+86 138-0013-8000"), "13800138000")
+        XCTAssertEqual(PhoneNumberNormalizer.normalizedDigits("008613800138000"), "13800138000")
+        XCTAssertEqual(PhoneNumberNormalizer.normalizedDigits("(138) 0013 8000"), "13800138000")
+        XCTAssertEqual(PhoneNumberNormalizer.normalizedDigits("13800138000"), "13800138000")
+        XCTAssertTrue(PhoneNumberNormalizer.matches("+86 138-0013-8000", "13800138000"))
+        XCTAssertTrue(PhoneNumberNormalizer.matches("008613800138000", "13800138000"))
+        XCTAssertTrue(PhoneNumberNormalizer.matches("8000", "13800138000")) // short dialled number
+        XCTAssertFalse(PhoneNumberNormalizer.matches("13800138001", "13800138000"))
+        XCTAssertFalse(PhoneNumberNormalizer.matches("999", "13800138000"))
+        XCTAssertFalse(PhoneNumberNormalizer.matches("", "13800138000"))
+    }
+
+    func testContactLookupByNumber() {
+        let contacts = [
+            AppContact(id: "1", givenName: "三", familyName: "张", phoneNumbers: ["+86 138-0013-8000"]),
+            AppContact(id: "2", givenName: "John", familyName: "Smith", phoneNumbers: ["5551234"]),
+        ]
+        XCTAssertEqual(findAppContact(in: contacts, forNumber: "13800138000")?.id, "1")
+        XCTAssertEqual(findAppContact(in: contacts, forNumber: "008613800138000")?.id, "1")
+        XCTAssertEqual(findAppContact(in: contacts, forNumber: "5551234")?.id, "2")
+        XCTAssertNil(findAppContact(in: contacts, forNumber: "13800138001"))
+        XCTAssertNil(findAppContact(in: contacts, forNumber: "999"))
+    }
+
+    func testCallRecordDecodesLegacyWithoutType() throws {
+        // Records saved by v1.1.6 and earlier have no "type" key.
+        // They must still load, as this-app outgoing (all they were).
+        let legacy = """
+        {"id":"\(UUID().uuidString)","number":"13800138000","name":"张三","date":1796646600.0,"isOutgoing":true}
+        """.data(using: .utf8)!
+        let record = try JSONDecoder().decode(CallRecord.self, from: legacy)
+        XCTAssertEqual(record.type, .thisAppOutgoing)
+        XCTAssertTrue(record.isOutgoing)
+        XCTAssertEqual(record.number, "13800138000")
+
+        // A record with an explicit type round-trips, and the type
+        // survives a JSON save/load cycle.
+        let missed = CallRecord(number: "13800138001", name: nil, type: .missed)
+        let data = try JSONEncoder().encode(missed)
+        let restored = try JSONDecoder().decode(CallRecord.self, from: data)
+        XCTAssertEqual(restored.type, .missed)
+        XCTAssertFalse(restored.isOutgoing)
+        XCTAssertEqual(restored.number, "13800138001")
+    }
+
+    func testAvatarFileNameSanitisationAndRoundTrip() throws {
+        // Identifiers can contain characters that are not safe in a
+        // file name; they must be replaced, never passed through.
+        XCTAssertEqual(AvatarStore.sanitizedFileName(for: "abc/DEF-123_456"), "abc-DEF-123_456")
+        XCTAssertEqual(AvatarStore.sanitizedFileName(for: "a:b*c?d"), "a-b-c-d")
+        XCTAssertEqual(AvatarStore.sanitizedFileName(for: ""), "unknown")
+        XCTAssertEqual(AvatarStore.sanitizedFileName(for: "plain-id_1"), "plain-id_1")
+
+        // Save/load round-trip in a temporary directory (no real
+        // photo library involved).
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("T9AvatarTest-\(UUID().uuidString)")
+        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10]) // fake JPEG header bytes
+        AvatarStore.saveJPEGData(jpeg, for: "contact/1", in: dir)
+        XCTAssertEqual(AvatarStore.loadData(for: "contact/1", in: dir), jpeg)
+        XCTAssertNil(AvatarStore.loadData(for: "other-contact", in: dir))
+        AvatarStore.deleteAvatar(for: "contact/1", in: dir)
+        XCTAssertNil(AvatarStore.loadData(for: "contact/1", in: dir))
+        try? FileManager.default.removeItem(at: dir)
+    }
 }

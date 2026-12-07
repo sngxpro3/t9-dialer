@@ -50,24 +50,46 @@ struct AppContact: Identifiable, Hashable, Equatable, Codable {
 }
 
 // MARK: - CallRecord
-/// One call made from *this* app.
+/// One call record shown in Recents.
 ///
-/// iOS does not let a third-party app read the system call log, so this
-/// is the only call history we can show: calls the user placed through
-/// this app. That is an Apple platform limitation, not a missing feature.
+/// iOS does not let a third-party app read the system call log, so in
+/// practice this app can only ever CREATE `.thisAppOutgoing` records
+/// (calls the user placed through this app). The other types exist so
+/// they render with the right colour and label if such records ever
+/// appear, and so the colour mapping lives in exactly one place
+/// (see `CallType` in CallFormatting.swift):
+///   native outgoing = green, this-app outgoing = sky blue,
+///   incoming answered = default, missed = red.
 struct CallRecord: Identifiable, Codable, Equatable {
     let id: UUID
     let number: String
     let name: String?       // Resolved at call time; may be nil for unknown numbers.
     let date: Date
-    let isOutgoing: Bool    // Always true in this version: we can only place calls.
+    /// New in v1.1.7. Records saved by older versions have no `type`
+    /// key and decode as `.thisAppOutgoing`, which is all they ever were.
+    let type: CallType
 
-    init(id: UUID = UUID(), number: String, name: String?, date: Date = Date(), isOutgoing: Bool = true) {
+    /// Outgoing (either from this app or the native Phone app).
+    var isOutgoing: Bool { type == .thisAppOutgoing || type == .nativeOutgoing }
+
+    init(id: UUID = UUID(), number: String, name: String?, date: Date = Date(), type: CallType = .thisAppOutgoing) {
         self.id = id
         self.number = number
         self.name = name
         self.date = date
-        self.isOutgoing = isOutgoing
+        self.type = type
+    }
+
+    enum CodingKeys: String, CodingKey { case id, number, date, name, type }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        number = try container.decode(String.self, forKey: .number)
+        name = try container.decodeIfPresent(String.self, forKey: .name)
+        date = try container.decode(Date.self, forKey: .date)
+        // Legacy files (v1.1.6 and earlier) have no `type` key.
+        type = try container.decodeIfPresent(CallType.self, forKey: .type) ?? .thisAppOutgoing
     }
 
     var displayName: String { name?.isEmpty == false ? name! : number }
@@ -107,6 +129,20 @@ enum DialHelper {
         #endif
     }
 
+    /// Open the Messages app with a new SMS to `number`.
+    @MainActor
+    static func message(number: String) {
+        let cleaned = number
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .filter { "+0123456789*#".contains($0) }
+        guard !cleaned.isEmpty, let url = URL(string: "sms:\(cleaned)") else { return }
+        #if canImport(UIKit)
+        if UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        }
+        #endif
+    }
+
     /// The digits a user actually typed on the dial pad are not always a
     /// phone number (they may be a T9 query). Call this only with a
     /// resolved number — a tapped contact's number, or digits the user
@@ -123,8 +159,8 @@ enum DialHelper {
 /// matches the build actually installed. The dial pad shows it under
 /// the keypad; tapping it opens the version & diagnostics sheet.
 enum AppVersion {
-    /// e.g. "v1.1.6 (6)" from CFBundleShortVersionString "1.1.6" and
-    /// CFBundleVersion "6".
+    /// e.g. "v1.1.7 (7)" from CFBundleShortVersionString "1.1.7" and
+    /// CFBundleVersion "7".
     static func displayString(bundle: Bundle = .main) -> String {
         format(shortVersion: shortVersion(bundle: bundle),
                build: buildNumber(bundle: bundle))
