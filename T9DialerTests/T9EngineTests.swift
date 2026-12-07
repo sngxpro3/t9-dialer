@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import T9Dialer
 
@@ -745,5 +746,91 @@ final class T9EngineTests: XCTestCase {
         let restored = try JSONDecoder().decode(CallRecord.self, from: JSONEncoder().encode(record))
         XCTAssertEqual(restored.selectedLine, .primary)
         XCTAssertEqual(restored.number, "13800138000")
+    }
+
+    // MARK: - v1.1.9: dual-SIM copy states the iOS limit
+
+    func testDualSIMTemporaryStrategyCopyMentionsIOSLimit() {
+        // The shared notice must say, in so many words, that this is
+        // a temporary workaround forced by iOS — never that the app
+        // can force a line.
+        let notice = DualSIMCopy.temporaryStrategyNotice
+        XCTAssertTrue(notice.contains("iOS"))
+        XCTAssertTrue(notice.contains("临时方案"))
+        XCTAssertTrue(notice.contains("尚未开放"))
+        XCTAssertTrue(notice.contains("无法在拨号时直接指定"))
+        XCTAssertTrue(notice.contains("无法强制"))
+        XCTAssertFalse(notice.contains("一定会用这张卡"))
+    }
+
+    // MARK: - v1.1.9: avatar crop geometry
+
+    /// A solid-colour test image of the given size (points).
+    private func solidImage(width: CGFloat, height: CGFloat) -> UIImage {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height))
+        return renderer.image { _ in UIColor.red.setFill(); UIRectFill(CGRect(x: 0, y: 0, width: width, height: height)) }
+    }
+
+    func testCropBaseScaleFillsSquare() {
+        // Wide image: height is the limiting side.
+        XCTAssertEqual(AvatarCropGeometry.baseScale(imageSize: CGSize(width: 400, height: 200), cropSize: 200), 1.0, accuracy: 0.0001)
+        // Tall image: width is the limiting side.
+        XCTAssertEqual(AvatarCropGeometry.baseScale(imageSize: CGSize(width: 200, height: 400), cropSize: 200), 1.0, accuracy: 0.0001)
+        // Small square image must be scaled up to cover the square.
+        XCTAssertEqual(AvatarCropGeometry.baseScale(imageSize: CGSize(width: 100, height: 100), cropSize: 200), 2.0, accuracy: 0.0001)
+        // Degenerate inputs never crash or return 0.
+        XCTAssertEqual(AvatarCropGeometry.baseScale(imageSize: .zero, cropSize: 200), 1.0, accuracy: 0.0001)
+    }
+
+    func testCropScaleClamping() {
+        // Below the base scale snaps up; above 4x snaps down.
+        XCTAssertEqual(AvatarCropGeometry.clampedScale(0.5, baseScale: 1), 1.0, accuracy: 0.0001)
+        XCTAssertEqual(AvatarCropGeometry.clampedScale(5, baseScale: 1), 4.0, accuracy: 0.0001)
+        XCTAssertEqual(AvatarCropGeometry.clampedScale(2.5, baseScale: 1), 2.5, accuracy: 0.0001)
+        XCTAssertEqual(AvatarCropGeometry.clampedScale(8, baseScale: 2), 8.0, accuracy: 0.0001)
+    }
+
+    func testCropOffsetClamping() {
+        // 400x200 image at scale 1 in a 200 crop square: horizontal
+        // slack is (400-200)/2 = 100, vertical slack is 0.
+        let size = CGSize(width: 400, height: 200)
+        XCTAssertEqual(AvatarCropGeometry.maxOffset(imageSize: size, scale: 1, cropSize: 200),
+                       CGSize(width: 100, height: 0))
+        XCTAssertEqual(AvatarCropGeometry.clampedOffset(CGSize(width: 150, height: 50), imageSize: size, scale: 1, cropSize: 200),
+                       CGSize(width: 100, height: 0))
+        XCTAssertEqual(AvatarCropGeometry.clampedOffset(CGSize(width: -150, height: -50), imageSize: size, scale: 1, cropSize: 200),
+                       CGSize(width: -100, height: 0))
+        XCTAssertEqual(AvatarCropGeometry.clampedOffset(CGSize(width: 50, height: 0), imageSize: size, scale: 1, cropSize: 200),
+                       CGSize(width: 50, height: 0))
+        // Zooming in opens up slack on both axes.
+        XCTAssertEqual(AvatarCropGeometry.maxOffset(imageSize: size, scale: 2, cropSize: 200),
+                       CGSize(width: 300, height: 100))
+    }
+
+    func testCropDrawRectIsCentredAtZeroOffset() {
+        // No offset: the image is centred in the crop square.
+        let rect = AvatarCropGeometry.drawRect(imageSize: CGSize(width: 400, height: 200), scale: 1, offset: .zero, cropSize: 200)
+        XCTAssertEqual(rect, CGRect(x: -100, y: 0, width: 400, height: 200))
+        // An offset shifts the draw rect by exactly that amount.
+        let shifted = AvatarCropGeometry.drawRect(imageSize: CGSize(width: 400, height: 200), scale: 1, offset: CGSize(width: 100, height: 0), cropSize: 200)
+        XCTAssertEqual(shifted, CGRect(x: 0, y: 0, width: 400, height: 200))
+    }
+
+    func testCropRenderProducesSquareImage() {
+        let image = solidImage(width: 400, height: 200)
+        // Centred crop of a wide image.
+        let centred = AvatarCropGeometry.renderedCrop(from: image, scale: 1, offset: .zero, cropSize: 200)
+        XCTAssertNotNil(centred)
+        XCTAssertEqual(centred?.size, CGSize(width: 200, height: 200))
+        // Dragged to the edge still renders a full square.
+        let edged = AvatarCropGeometry.renderedCrop(from: image, scale: 1, offset: CGSize(width: 100, height: 0), cropSize: 200)
+        XCTAssertNotNil(edged)
+        XCTAssertEqual(edged?.size, CGSize(width: 200, height: 200))
+        // Zoomed-in render also works.
+        let zoomed = AvatarCropGeometry.renderedCrop(from: image, scale: 2, offset: CGSize(width: 50, height: 25), cropSize: 200)
+        XCTAssertNotNil(zoomed)
+        XCTAssertEqual(zoomed?.size, CGSize(width: 200, height: 200))
+        // Degenerate input returns nil instead of crashing.
+        XCTAssertNil(AvatarCropGeometry.renderedCrop(from: image, scale: 1, offset: .zero, cropSize: 0))
     }
 }

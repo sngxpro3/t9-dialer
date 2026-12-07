@@ -155,7 +155,7 @@ struct DialPadView: View {
                 // runtime, never hardcoded. Tapping it opens the
                 // version & diagnostics sheet.
                 Button(action: { showingDiagnostics = true }) {
-                    Text(AppVersion.displayString())
+                    Text("版本与说明 \(AppVersion.displayString())")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
@@ -420,7 +420,7 @@ private struct DiagnosticsView: View {
                             Text("副卡").tag(LineChoice.secondary)
                         }
                         .pickerStyle(.segmented)
-                        Text("本 App 不能强制指定用哪张卡拨出：实际线路由 iOS 决定，用「设置 → 蜂窝网络 → 默认语音号码」，或该联系人在系统通讯录里的首选线路。这里的设置只是你的偏好，会记在最近通话里；给某个联系人选了主号/副卡后，首次拨打时会提示你去系统名片里设首选线路。")
+                        Text(DualSIMCopy.temporaryStrategyNotice)
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }

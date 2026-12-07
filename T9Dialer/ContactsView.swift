@@ -112,7 +112,7 @@ struct ContactDetailView: View {
                         Text("副卡").tag(LineChoice.secondary)
                     }
                     .pickerStyle(.segmented)
-                    Text("iOS 决定实际用哪张卡拨出。这里只是你的偏好：设为“主号/副卡”后，首次拨打时会提示你去系统名片里设首选线路，设一次即可。")
+                    Text(DualSIMCopy.temporaryStrategyNotice)
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -179,11 +179,19 @@ struct ContactDetailView: View {
 /// saved, otherwise the first character of the display name (as
 /// before).
 ///
+/// When `editable` and no avatar is saved yet, a small camera badge
+/// sits at the bottom-right corner of the circle as a hint that it
+/// can be tapped; it disappears once an avatar is added. The badge
+/// is part of the tappable button, so tapping it opens the same
+/// 更换头像 options dialog as tapping the avatar itself.
+///
 /// Tapping the avatar (when `editable`) offers 更换头像 — pick a photo
 /// from the album with PhotosPicker (no full photo-library permission
 /// is needed for the picker) — or 移除头像 to go back to the initial.
-/// The photo is downscaled and saved locally by AvatarStore; it never
-/// leaves the device.
+/// A picked photo is NOT saved directly: a crop sheet opens first
+/// (drag to move, pinch to zoom, circular preview), and only the
+/// cropped part is saved. The photo is downscaled and saved locally
+/// by AvatarStore; it never leaves the device.
 ///
 /// There is deliberately NO WeChat avatar option: WeChat exposes no
 /// API for a third-party app to pick a WeChat contact and use their
@@ -198,12 +206,28 @@ struct ContactAvatarView: View {
     @State private var showingOptions = false
     @State private var showingPicker = false
     @State private var selectedItem: PhotosPickerItem?
+    /// Photo picked from the album, waiting in the crop sheet.
+    @State private var cropTarget: AvatarCropTarget?
 
     var body: some View {
         Group {
             if editable {
                 Button(action: { showingOptions = true }) {
-                    avatarContent
+                    ZStack(alignment: .bottomTrailing) {
+                        avatarContent
+                        // Camera hint, only while no avatar is saved.
+                        // Inside the button, so tapping it opens the
+                        // same options dialog as tapping the avatar.
+                        if image == nil {
+                            Image(systemName: "camera.fill")
+                                .font(.system(size: size * 0.2, weight: .semibold))
+                                .foregroundColor(.white)
+                                .frame(width: size * 0.32, height: size * 0.32)
+                                .background(Color.accentColor)
+                                .clipShape(Circle())
+                                .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
+                        }
+                    }
                 }
                 .buttonStyle(.plain)
             } else {
@@ -211,7 +235,6 @@ struct ContactAvatarView: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(Circle())
         .task(id: contact.id) {
             image = AvatarStore.loadImage(for: contact.id)
         }
@@ -235,12 +258,17 @@ struct ContactAvatarView: View {
             guard let newItem else { return }
             Task {
                 if let data = try? await newItem.loadTransferable(type: Data.self),
-                   let picked = UIImage(data: data),
-                   let jpeg = AvatarStore.downscaledJPEGData(from: picked) {
-                    AvatarStore.saveJPEGData(jpeg, for: contact.id)
-                    image = UIImage(data: jpeg)
+                   let picked = UIImage(data: data) {
+                    // Don't save the whole photo: open the crop sheet
+                    // and let the user frame the avatar first.
+                    cropTarget = AvatarCropTarget(image: picked)
                 }
                 selectedItem = nil
+            }
+        }
+        .sheet(item: $cropTarget) { target in
+            AvatarCropView(image: target.image, contactID: contact.id) {
+                cropTarget = nil
             }
         }
     }
@@ -259,6 +287,7 @@ struct ContactAvatarView: View {
                     .background(Color(.systemGray5))
             }
         }
+        .clipShape(Circle())
     }
 }
 

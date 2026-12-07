@@ -13,7 +13,12 @@ import SwiftUI
 /// in development and NOT released, so there is no supported way to
 /// force a line from here.
 ///
-/// What this file does instead — the best honest solution:
+/// What this file does instead — the best honest solution, and a
+/// TEMPORARY one: the approach below exists only because iOS does
+/// not let a third-party app choose the SIM for a `tel:` call and
+/// Apple has not opened the relevant API (their DMA dual-SIM APIs
+/// are still in development). If Apple ever ships a supported API,
+/// this whole workaround should be replaced by a direct line choice.
 ///   1. Detect the lines present on the device (CoreTelephony).
 ///   2. Let the user map each detected line to 主号 / 副卡 once, and
 ///      store a global choice plus a per-contact override.
@@ -31,6 +36,18 @@ import SwiftUI
 /// `serviceSubscriberCellularProviders` is deprecated in iOS 16 but
 /// still functional on iOS 16/17/26/27; there is no replacement public
 /// API for listing lines.
+
+// MARK: - Shared copy
+
+/// The one notice used everywhere the dual-SIM approach is explained
+/// (guidance sheet, diagnostics 双卡 section, contact-detail line
+/// row), so the wording stays identical. It states plainly that this
+/// is a TEMPORARY workaround forced by iOS system limitations: no
+/// public API lets a third-party app choose the SIM for a `tel:`
+/// call, and Apple's DMA dual-SIM APIs are still in development.
+enum DualSIMCopy {
+    static let temporaryStrategyNotice = "受 iOS 系统限制，第三方 App 无法在拨号时直接指定 SIM 卡（苹果尚未开放相关接口，双卡管理 API 仍在开发中）。本 App 采用的只是临时方案：记下你想用的线路（主号/副卡），给某个联系人选了主号/副卡后，首次拨打时会提示你去系统名片里设首选线路，设一次之后，系统拨打该联系人时就会优先用这张卡。实际用哪张卡始终由 iOS 决定，本 App 无法强制。"
+}
 
 // MARK: - Types
 
@@ -351,8 +368,7 @@ struct LineGuidanceSheet: View {
                 Section {
                     Text("你为 \(contact.displayName) 选择了用「\(choice.label)」拨打。")
                         .font(.headline)
-                    Text("注意：本 App 不能强制指定用哪张卡拨出。iOS 决定实际用哪张卡：系统会用「设置 → 蜂窝网络 → 默认语音号码」，或者这个联系人在系统通讯录里的首选线路。")
-                    Text("这里的设置只是告诉本 App 你想用哪张卡，会记在最近通话里。想让系统以后都用这张卡打给这个联系人，需要在系统名片里设一次首选线路。")
+                    Text(DualSIMCopy.temporaryStrategyNotice)
                 }
                 Section("怎么做（只需设一次）") {
                     Text("1. 点下面的按钮，打开系统联系人名片。")

@@ -21,10 +21,17 @@
 # current GitHub Actions pricing before running this a lot. A single build
 # of this small app usually takes only a few minutes.
 #
-# This workflow has NOT been run yet — the project was written on Linux
-# with no Xcode. If the runner's Xcode version differs, the first failure
-# will usually name the exact fix (e.g. a different simulator name, or
-# `sudo xcode-select -s` pointing at a different Xcode.app).
+# Robustness notes (v1.1.8, learned from two real failures):
+#   - The build compiles ONLY the app target (`-target T9Dialer`),
+#     so deleting or misplacing the T9DialerTests folder can no longer
+#     break the app build (that killed run #15).
+#   - A guard step before the build checks that
+#     T9Dialer.xcodeproj/project.pbxproj exists at the repo root and
+#     fails with a plain-language message if it does not (run #38
+#     failed with "xcodebuild: error: 'T9Dialer.xcodeproj' does not
+#     exist" after the project folders were deleted from the repo
+#     via the web UI). If the guard fires, re-upload the FULL
+#     T9Dialer.zip so T9Dialer.xcodeproj lands at the repo root.
 
 name: Build unsigned IPA
 
@@ -50,12 +57,29 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks | head -20
 
+      - name: Check project files
+        run: |
+          set -e
+          if [ ! -f T9Dialer.xcodeproj/project.pbxproj ]; then
+            echo "ERROR: T9Dialer.xcodeproj/project.pbxproj is missing at the repo root."
+            echo "The project folders were probably deleted or misplaced on GitHub."
+            echo "Re-upload the FULL T9Dialer.zip so T9Dialer.xcodeproj lands at the repo root."
+            exit 1
+          fi
+          if [ ! -d T9DialerTests ]; then
+            echo "ERROR: T9DialerTests folder is missing at the repo root."
+            echo "Do NOT delete the T9DialerTests folder — the project references it."
+            echo "Re-upload the FULL T9Dialer.zip."
+            exit 1
+          fi
+          echo "Project files OK: T9Dialer.xcodeproj + T9DialerTests present."
+
       - name: Build unsigned .app
         run: |
           set -e
           xcodebuild \
             -project T9Dialer.xcodeproj \
-            -scheme T9Dialer \
+            -target T9Dialer \
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$PWD/build/DerivedData" \
