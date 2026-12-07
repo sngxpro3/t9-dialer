@@ -25,6 +25,12 @@
 #   - The build compiles ONLY the app target (`-target T9Dialer`),
 #     so deleting or misplacing the T9DialerTests folder can no longer
 #     break the app build (that killed run #15).
+#   - There is deliberately NO `-derivedDataPath` here: xcodebuild
+#     requires `-scheme` whenever `-derivedDataPath` is used, and
+#     `-target` + `-derivedDataPath` fails immediately with exit
+#     code 64 (that killed run #42). The .app output location is
+#     still controlled by CONFIGURATION_BUILD_DIR below, so the
+#     packaging steps are unaffected.
 #   - A guard step before the build checks that
 #     T9Dialer.xcodeproj/project.pbxproj exists at the repo root and
 #     fails with a plain-language message if it does not (run #38
@@ -82,7 +88,6 @@ jobs:
             -target T9Dialer \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -derivedDataPath "$PWD/build/DerivedData" \
             CONFIGURATION_BUILD_DIR="$PWD/build/Release-iphoneos" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
