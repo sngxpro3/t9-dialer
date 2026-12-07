@@ -69,7 +69,7 @@ struct AddToExistingContactSheet: UIViewControllerRepresentable {
             )
             let request = CNSaveRequest()
             request.update(mutable)
-            try? CNContactStore().save(request)
+            try? CNContactStore().execute(request)
             onDone()
         }
 
