@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Dial pad + live T9 contact search.
 ///
@@ -26,6 +27,9 @@ struct DialPadView: View {
     /// System contact card, opened from the guidance sheet so the user
     /// can set that contact's preferred line once.
     @State private var showingContactCard = false
+    /// What the copy banner shows after a long-press copy on a T9
+    /// result row, until it fades away on its own (~1.5s).
+    @State private var copiedNotice: String?
 
     /// Digits the T9 engine can use: 0-9 only (letters come from the keys).
     private var t9Digits: String { digits.filter { $0.isNumber } }
@@ -68,6 +72,10 @@ struct DialPadView: View {
                 .padding(.top, 8)
 
                 // T9 results, shown only while there is a query.
+                // Tap fills in the number; long-press opens a copy
+                // menu (name / number / name + number). The two
+                // gestures coexist: the button handles taps, the
+                // context menu handles long-presses.
                 if !t9Digits.isEmpty {
                     List(matches) { contact in
                         Button {
@@ -86,6 +94,11 @@ struct DialPadView: View {
                                 Image(systemName: "phone.fill")
                                     .foregroundColor(.green)
                             }
+                        }
+                        .contextMenu {
+                            Button("复制姓名") { copyText(.name, for: contact) }
+                            Button("复制号码") { copyText(.number, for: contact) }
+                            Button("复制姓名和号码") { copyText(.nameAndNumber, for: contact) }
                         }
                     }
                     .listStyle(.plain)
@@ -161,6 +174,23 @@ struct DialPadView: View {
                 }
                 .padding(.bottom, 8)
             }
+            // Transient "已复制…" banner: a pill at the top of the
+            // dial pad that appears after a long-press copy and
+            // disappears by itself. It floats over the layout and
+            // never moves anything.
+            .overlay(alignment: .top) {
+                if let notice = copiedNotice {
+                    Text(notice)
+                        .font(.subheadline)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(.thinMaterial, in: Capsule())
+                        .shadow(radius: 2)
+                        .padding(.top, 8)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut, value: copiedNotice)
             .navigationTitle("拨号")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showingDiagnostics) {
@@ -231,6 +261,43 @@ struct DialPadView: View {
         }
     }
 
+    // MARK: - Copy (long-press on a T9 result)
+
+    /// Which copy action the context menu ran.
+    private enum CopyKind {
+        case name
+        case number
+        case nameAndNumber
+    }
+
+    /// Copies the contact's name / number / name + number to the
+    /// clipboard and shows a brief confirmation banner.
+    private func copyText(_ kind: CopyKind, for contact: AppContact) {
+        let text: String
+        let notice: String
+        switch kind {
+        case .name:
+            text = T9CopyText.name(for: contact)
+            notice = "已复制姓名"
+        case .number:
+            text = T9CopyText.number(for: contact)
+            notice = "已复制号码"
+        case .nameAndNumber:
+            text = T9CopyText.nameAndNumber(for: contact)
+            notice = "已复制姓名和号码"
+        }
+        UIPasteboard.general.string = text
+        copiedNotice = notice
+        // Clear the banner by itself after ~1.5s; if the user copied
+        // something else meanwhile, leave the newer notice alone.
+        Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if copiedNotice == notice {
+                copiedNotice = nil
+            }
+        }
+    }
+
     /// The contact the typed digits belong to, if any. Used to decide
     /// which line choice applies to this call.
     private var dialTargetContact: AppContact? {
@@ -277,6 +344,40 @@ struct DialPadView: View {
         [Key(digit: "7", letters: "PQRS"), Key(digit: "8", letters: "TUV"), Key(digit: "9", letters: "WXYZ")],
         [Key(digit: "*", letters: ""), Key(digit: "0", letters: "+"), Key(digit: "#", letters: "")]
     ]
+}
+
+/// Copy text for a T9 result row: the row dials the contact's
+/// primary number (the first number), so the copied number must be
+/// exactly that — not just any number of the contact.
+///
+/// Pure string formatting only, so it is unit-testable without UIKit.
+enum T9CopyText {
+    /// The name as shown in the row (display name, which falls back
+    /// to the first number, or "未知联系人", when the contact has no
+    /// name).
+    static func name(for contact: AppContact) -> String {
+        contact.displayName
+    }
+
+    /// The number the row dials: the contact's primary (first)
+    /// number, or "" when the contact has none.
+    static func number(for contact: AppContact) -> String {
+        contact.primaryNumber ?? ""
+    }
+
+    /// "姓名 号码" (one space in between). A contact with no name
+    /// copies just the number (no leading space, no duplication of
+    /// the number); a contact with no number copies just the name.
+    static func nameAndNumber(for contact: AppContact) -> String {
+        let name = contact.fullName
+        let number = contact.primaryNumber ?? ""
+        switch (name.isEmpty, number.isEmpty) {
+        case (false, false): return "\(name) \(number)"
+        case (false, true): return name
+        case (true, false): return number
+        case (true, true): return contact.displayName
+        }
+    }
 }
 
 /// One round dial-pad key. Takes plain strings so it does not depend on

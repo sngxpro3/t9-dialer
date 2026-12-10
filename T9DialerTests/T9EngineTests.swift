@@ -833,4 +833,46 @@ final class T9EngineTests: XCTestCase {
         // Degenerate input returns nil instead of crashing.
         XCTAssertNil(AvatarCropGeometry.renderedCrop(from: image, scale: 1, offset: .zero, cropSize: 0))
     }
+
+    // MARK: - Long-press copy (T9 result rows)
+
+    func testCopyName() {
+        let contact = AppContact(id: "1", givenName: "小龙", familyName: "李", phoneNumbers: ["13800138000"])
+        XCTAssertEqual(T9CopyText.name(for: contact), "李小龙")
+    }
+
+    func testCopyNumberUsesPrimaryNumber() {
+        // The row dials the primary (first) number, so the copied
+        // number must be exactly that — not the second number.
+        let contact = AppContact(id: "1", givenName: "小龙", familyName: "李",
+                                 phoneNumbers: ["13800138000", "13900139000"])
+        XCTAssertEqual(T9CopyText.number(for: contact), "13800138000")
+    }
+
+    func testCopyNameAndNumber() {
+        let contact = AppContact(id: "1", givenName: "小龙", familyName: "李", phoneNumbers: ["13800138000"])
+        XCTAssertEqual(T9CopyText.nameAndNumber(for: contact), "李小龙 13800138000")
+    }
+
+    func testCopyNameAndNumberMultiNumber() {
+        let contact = AppContact(id: "1", givenName: "小龙", familyName: "李",
+                                 phoneNumbers: ["13800138000", "13900139000"])
+        XCTAssertEqual(T9CopyText.nameAndNumber(for: contact), "李小龙 13800138000")
+    }
+
+    func testCopyEmptyNameFallback() {
+        // No name: the displayed name falls back to the number, and
+        // name+number must not duplicate the number.
+        let contact = AppContact(id: "1", givenName: "", familyName: "", phoneNumbers: ["13800138000"])
+        XCTAssertEqual(T9CopyText.name(for: contact), "13800138000")
+        XCTAssertEqual(T9CopyText.number(for: contact), "13800138000")
+        XCTAssertEqual(T9CopyText.nameAndNumber(for: contact), "13800138000")
+    }
+
+    func testCopyNoNameNoNumber() {
+        let contact = AppContact(id: "1", givenName: "", familyName: "", phoneNumbers: [])
+        XCTAssertEqual(T9CopyText.name(for: contact), "未知联系人")
+        XCTAssertEqual(T9CopyText.number(for: contact), "")
+        XCTAssertEqual(T9CopyText.nameAndNumber(for: contact), "未知联系人")
+    }
 }

@@ -169,8 +169,8 @@ enum DialHelper {
 /// matches the build actually installed. The dial pad shows it under
 /// the keypad; tapping it opens the version & diagnostics sheet.
 enum AppVersion {
-    /// e.g. "v1.1.9 (9)" from CFBundleShortVersionString "1.1.9" and
-    /// CFBundleVersion "9".
+    /// e.g. "v1.2.0 (10)" from CFBundleShortVersionString "1.2.0" and
+    /// CFBundleVersion "10".
     static func displayString(bundle: Bundle = .main) -> String {
         format(shortVersion: shortVersion(bundle: bundle),
                build: buildNumber(bundle: bundle))
